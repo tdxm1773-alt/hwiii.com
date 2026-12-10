@@ -777,7 +777,7 @@ function openCategory(id, from){
     b.type = 'button';
     b.className = 'cat-card';
     b.setAttribute('aria-label', 'View this ' + frameLabel(p).toLowerCase() + ' photograph full screen');
-    b.innerHTML = '<img src="assets/' + p.f + '" alt="Photograph" width="' + p.w + '" height="' + p.h + '" loading="lazy" decoding="async">';
+    b.innerHTML = '<img src="assets/' + p.f.replace('photo', 'thumb') + '" alt="Photograph" width="' + p.w + '" height="' + p.h + '" loading="lazy" decoding="async">';
     b.addEventListener('click', function(){
       currentList = cat.list.slice();
       openLb(idx, false);
@@ -947,7 +947,7 @@ setActiveCat('landscape');
     b.type = 'button';
     b.className = 'car-item';
     b.setAttribute('aria-label', 'View this photograph full screen');
-    b.innerHTML = '<img src="assets/' + p.f + '" alt="Photograph" draggable="false" loading="lazy" decoding="async">';
+    b.innerHTML = '<img src="assets/' + p.f.replace('photo', 'thumb') + '" alt="Photograph" draggable="false" loading="lazy" decoding="async">';
     stage.appendChild(b);
     var rec = { el: b, img: b.querySelector('img'), idx: idx, ratio: p.h / p.w, w: 0, h: 0, pos: 0 };
     items.push(rec);
@@ -1227,7 +1227,7 @@ setActiveCat('landscape');
        scrolling is well underway — a small, late overlap, never at rest */
     var front = (s[0] === 43 || s[0] === 126);
     fig.style.zIndex = s[5] > .85 ? 3 : (s[5] > .45 ? 2 : 1);
-    var thumb = 'assets/' + p.f;
+    var thumb = 'assets/' + p.f.replace('photo', 'thumb');
     fig.innerHTML = '<img src="' + thumb + '" alt="Photograph" width="' + p.w + '" height="' + p.h + '" decoding="async">';
     (front ? stageFront : stage).appendChild(fig);
     var tile = {
