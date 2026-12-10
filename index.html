@@ -573,6 +573,13 @@ function show(){
   /* the preview carries no small text at all: no counter, no dimensions
      caption, and no format suffix after the title — just the frame name */
   lbTitle.textContent = frameLabel(p);
+  /* Behind the Scenes is the only zoomable preview: its two photographs
+     carry the b flag and appear in no other view, so keying zoomOn off
+     the flag turns zoom on exactly there and nowhere else. Every photo
+     change also resets any magnification left from the previous one. */
+  zoomOn = !!p.b;
+  lbImg.style.touchAction = zoomOn ? 'none' : '';
+  resetZoom();
   [pos - 1, pos + 1].forEach(function(k){
     if (k >= 0 && k < currentList.length){
       var im = new Image(); im.src = 'assets/' + PHOTOS[currentList[k]].f;
@@ -591,6 +598,7 @@ function closeLb(){
   lb.classList.remove('open');
   document.body.style.overflow = '';
   stopPlay();
+  resetZoom();
 }
 function step(d){
   if (!currentList.length) return;
@@ -647,15 +655,158 @@ document.addEventListener('keydown', function(e){
 var tx = null, ty = null;
 var lbStage = document.getElementById('lbStage');
 lbStage.addEventListener('touchstart', function(e){
+  /* while a Behind the Scenes preview is magnified, or a second finger
+     is down for a pinch, a touch drags the photograph itself — it must
+     not also be read as a page-turn swipe */
+  if (zoomOn && (e.touches.length > 1 || zScale > 1)){ tx = null; return; }
   var t = e.changedTouches[0]; tx = t.clientX; ty = t.clientY;
 }, {passive:true});
 lbStage.addEventListener('touchend', function(e){
   if (tx === null) return;
+  if (zoomOn && zScale > 1){ tx = null; return; }
   var t = e.changedTouches[0];
   var dx = t.clientX - tx, dy = t.clientY - ty;
   if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4){ stopPlay(); step(dx < 0 ? 1 : -1); }
   tx = null;
 }, {passive:true});
+
+/* ---------- lightbox zoom — Behind the Scenes only ----------
+   The two Behind the Scenes photographs carry small printed words, so
+   their previews — and only theirs: show() sets zoomOn from the photo's
+   b flag, and those two photographs appear in no other view — can be
+   magnified to read them. Gestures only, no button, label or hint is
+   added anywhere: double-click / double-tap toggles between fit and
+   2.5×, a mouse or one-finger drag pans while magnified, and a
+   two-finger pinch scales freely between 1× and 4×. Changing the
+   photograph or closing the preview resets the magnification, via
+   resetZoom() in show() and closeLb(). In every other category zoomOn
+   stays false and these handlers all return at once, so those previews
+   behave exactly as before. */
+var zoomOn = false;
+var zScale = 1, zX = 0, zY = 0;
+var zPointers = {};
+var zDrag = null;
+var zPinch = null;
+var zPinched = false;
+var zDownAt = 0, zMoved = false;
+var zLastTap = 0, zLastTapX = 0, zLastTapY = 0;
+
+function zClampPan(){
+  var mx = Math.max(0, (lbImg.offsetWidth * zScale - lbStage.clientWidth) / 2);
+  var my = Math.max(0, (lbImg.offsetHeight * zScale - lbStage.clientHeight) / 2);
+  zX = Math.min(mx, Math.max(-mx, zX));
+  zY = Math.min(my, Math.max(-my, zY));
+}
+function zApply(animate){
+  lbImg.style.transition = animate ? 'transform .28s ease' : 'none';
+  lbImg.style.transform = (zScale === 1 && !zX && !zY) ? '' :
+    'translate(' + zX + 'px,' + zY + 'px) scale(' + zScale + ')';
+  lbImg.style.cursor = zScale > 1 ? 'grab' : '';
+  lbStage.style.overflow = zScale > 1 ? 'hidden' : '';
+}
+function resetZoom(){
+  zScale = 1; zX = 0; zY = 0;
+  zPointers = {}; zDrag = null; zPinch = null; zPinched = false;
+  zLastTap = 0;
+  zApply(false);
+}
+/* the point on the photograph under (clientX, clientY), measured from
+   the stage's centre — the photograph is centred there, so this is the
+   anchor every scale change keeps still */
+function zStagePoint(clientX, clientY){
+  var r = lbStage.getBoundingClientRect();
+  return { x: clientX - (r.left + r.width / 2), y: clientY - (r.top + r.height / 2) };
+}
+function zZoomAt(ns, clientX, clientY, animate){
+  var pt = zStagePoint(clientX, clientY);
+  ns = Math.min(4, Math.max(1, ns));
+  zX = pt.x - (ns / zScale) * (pt.x - zX);
+  zY = pt.y - (ns / zScale) * (pt.y - zY);
+  zScale = ns;
+  if (zScale === 1){ zX = 0; zY = 0; }
+  zClampPan();
+  zApply(animate);
+}
+function zToggle(clientX, clientY){
+  if (zScale > 1.01){
+    zScale = 1; zX = 0; zY = 0; zApply(true);
+  } else {
+    zZoomAt(2.5, clientX, clientY, true);
+  }
+}
+lbImg.addEventListener('pointerdown', function(e){
+  if (!zoomOn) return;
+  e.preventDefault();
+  try { lbImg.setPointerCapture(e.pointerId); } catch (err) {}
+  zPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+  var ids = Object.keys(zPointers);
+  if (ids.length === 1){
+    zDrag = { x: e.clientX, y: e.clientY, zx: zX, zy: zY };
+    zDownAt = Date.now(); zMoved = false; zPinched = false;
+  } else if (ids.length === 2){
+    var a = zPointers[ids[0]], b = zPointers[ids[1]];
+    var m = zStagePoint((a.x + b.x) / 2, (a.y + b.y) / 2);
+    zPinch = {
+      d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      s: zScale,
+      qx: (m.x - zX) / zScale,
+      qy: (m.y - zY) / zScale
+    };
+    zDrag = null; zPinched = true;
+  }
+});
+lbImg.addEventListener('pointermove', function(e){
+  if (!zoomOn || !zPointers[e.pointerId]) return;
+  zPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+  var ids = Object.keys(zPointers);
+  if (zPinch && ids.length === 2){
+    var a = zPointers[ids[0]], b = zPointers[ids[1]];
+    var d = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    var m = zStagePoint((a.x + b.x) / 2, (a.y + b.y) / 2);
+    zScale = Math.min(4, Math.max(1, zPinch.s * d / zPinch.d));
+    zX = m.x - zScale * zPinch.qx;
+    zY = m.y - zScale * zPinch.qy;
+    if (zScale === 1){ zX = 0; zY = 0; }
+    zClampPan();
+    zApply(false);
+  } else if (zDrag){
+    if (Math.abs(e.clientX - zDrag.x) > 6 || Math.abs(e.clientY - zDrag.y) > 6) zMoved = true;
+    if (zScale > 1){
+      zX = zDrag.zx + (e.clientX - zDrag.x);
+      zY = zDrag.zy + (e.clientY - zDrag.y);
+      zClampPan();
+      zApply(false);
+      lbImg.style.cursor = 'grabbing';
+    }
+  }
+});
+function zPointerEnd(e){
+  if (!zoomOn || !zPointers[e.pointerId]) return;
+  delete zPointers[e.pointerId];
+  var ids = Object.keys(zPointers);
+  if (ids.length < 2) zPinch = null;
+  if (ids.length === 1){
+    /* one finger of a pinch remains: it becomes a pan drag from here */
+    var p = zPointers[ids[0]];
+    zDrag = { x: p.x, y: p.y, zx: zX, zy: zY };
+    return;
+  }
+  zDrag = null;
+  lbImg.style.cursor = zScale > 1 ? 'grab' : '';
+  if (e.type !== 'pointerup' || zPinched) return;
+  /* a quick, still tap — two in a row toggle the magnification */
+  if (Date.now() - zDownAt < 300 && !zMoved){
+    var now = Date.now();
+    if (now - zLastTap < 350 && Math.hypot(e.clientX - zLastTapX, e.clientY - zLastTapY) < 48){
+      zLastTap = 0;
+      zToggle(e.clientX, e.clientY);
+    } else {
+      zLastTap = now; zLastTapX = e.clientX; zLastTapY = e.clientY;
+    }
+  }
+}
+lbImg.addEventListener('pointerup', zPointerEnd);
+lbImg.addEventListener('pointercancel', zPointerEnd);
 
 /* ---------- contact popup: tapping the name on page one ----------
    The name is the only entry point — no button or hint is added to the
