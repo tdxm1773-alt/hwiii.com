@@ -100,9 +100,12 @@
      stands alone when centred and the Categories heading stays out
      of view below it */
   #featured{padding-top:96px}
-  /* Categories -> About gap stays at the usual 78px (v13's extra 90vh
+  /* Categories -> About gap: the usual 78px (v13's extra 90vh
      blank here was a misreading — the owner did not want this gap
-     lengthened). */
+     lengthened then). v30: the owner has now asked for a little more
+     air here on desktop — see the v30 block after the footer rule,
+     which raises #featured's bottom padding to 168px on desktop
+     only. Mobile keeps 78px. */
   #featured{padding-bottom:78px}
 
   /* ---------- preview: 3D curved carousel — like the reference video,
@@ -377,6 +380,24 @@
      footer name (~40vh), so the About page ends with a calm empty
      stretch under the closing hwiii. */
   footer{padding:38px 20px calc(42px + 40vh + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); text-align:center; background:var(--bg)}
+
+  /* v30 — desktop only, a small balance: more air between the
+     Categories (accordion) page and the About page, a little less
+     blank at the very end, so the total length barely grows.
+     (1) Categories -> About: the owner said the accordion page and
+     the About page felt too close together. #featured's bottom
+     padding goes 78px -> 168px on desktop (+90px, ~10vh at 900px),
+     so the blank from the last accordion panel to the About heading
+     goes ~228px -> ~318px and the About clearly arrives as its own
+     closing chapter. Mobile keeps 78px.
+     (2) End blank: the footer bottom padding goes 40vh -> 28vh on
+     desktop (42px + 28vh = ~294px at 900px, was ~402px), so the page
+     still ends with a calm off-white pause, just a shorter one.
+     Mobile keeps 40vh. */
+  @media (min-width:861px){
+    #featured{padding-bottom:168px}
+    footer{padding-bottom:calc(42px + 28vh + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+  }
 
   .rv{opacity:0; transform:translateY(22px); transition:opacity .8s ease, transform .8s cubic-bezier(.2,.6,.2,1)}
   .rv.in{opacity:1; transform:none}
