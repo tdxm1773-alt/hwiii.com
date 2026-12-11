@@ -1141,7 +1141,7 @@ setActiveCat('landscape');
     total = acc;
     /* the bend: radius a few average frame-widths, so neighbours turn
        away at a clearly visible angle like the video, centre frame flat */
-    RADIUS = Math.max(520, (total / items.length) * 2.9);
+    RADIUS = Math.max(2800, (total / items.length) * 13);
   }
 
   var offset = 0;        /* arc position currently at centre */
@@ -1171,14 +1171,16 @@ setActiveCat('landscape');
       if (d > total / 2) d -= total;
       d *= 1 + (1 - e) * 1.15;
       var th = d / RADIUS;                 /* signed angle from centre */
-      var adeg = th * 180 / Math.PI * (.3 + .7 * e);
-      if (Math.abs(adeg) > 62 || e <= 0){ it.el.style.opacity = '0'; it.el.style.display = 'none'; it.el.disabled = true; continue; }
+      var natDeg = th * 180 / Math.PI;         /* natural arc angle, for fade/hide */
+      var adeg = natDeg * (.3 + .7 * e) * 0.35; /* visual tilt: much gentler than the arc */
+      if (adeg > 10) adeg = 10; if (adeg < -10) adeg = -10; /* cap tilt at 10 deg */
+      if (Math.abs(natDeg) > 62 || e <= 0){ it.el.style.opacity = '0'; it.el.style.display = 'none'; it.el.disabled = true; continue; }
       var x = Math.sin(th) * RADIUS;
-      var z = (Math.cos(th) - 1) * RADIUS;
+      var z = (Math.cos(th) - 1) * RADIUS * 0.35; /* less depth: side photos stay near full height */
       var yOff = (1 - e) * (46 + (k % 4) * 12);
       var rz = (1 - e) * (k % 2 ? 3.5 : -3.5);
       var sc = .78 + .22 * e;
-      var op = Math.max(0, 1 - Math.max(0, Math.abs(adeg) - 40) / 22) * e;
+      var op = Math.max(0, 1 - Math.max(0, Math.abs(natDeg) - 40) / 22) * e;
       it.el.style.opacity = String(op);
       /* a frame leaves the stage by sliding out, never by vanishing:
          it is only taken off (display:none) once its whole width, as
